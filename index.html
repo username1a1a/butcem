@@ -197,7 +197,7 @@ function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({ucats:S.ucats,t
 function loadLocal(){let first=false;try{const raw=localStorage.getItem(LS);if(!raw)first=true;Object.assign(S,raw?JSON.parse(raw):JSON.parse(JSON.stringify(SEED)))}catch(e){}if(first)setTimeout(saveLocal,0);S.tx=normCats(S.tx);S.rec=normCats(S.rec);S.rem=normCats(S.rem);if(S.limits)S.limits=Object.fromEntries(Object.entries(S.limits).map(([k,v])=>[canonCat(k),v]));if(S.ucats)for(const k in S.ucats)S.ucats[k]=(S.ucats[k]||[]).map(TC)}
 async function put(col,id,obj){
   if(db){try{await db.collection(col).doc(id).set(obj)}catch(e){toast('Kaydedilemedi ('+(e&&e.code||'hata')+')')}}
-  else{const a=S[col],i=a.findIndex(x=>x.id===id),o={...obj,id};if(i<0)a.push(o);else a[i]=o;saveLocal();render()}
+  else{const a=S[col],i=a.findIndex(x=>x.id===id),o={...obj,id};if(i<0)a.push(o);else a[i]=o;saveLocal();render();if(col==='inv')setTimeout(()=>autoPrices(),0)}
 }
 async function del(col,id){
   if(db){try{await db.collection(col).doc(id).delete()}catch(e){toast('Silinemedi')}}
@@ -339,7 +339,7 @@ function vYat(){
   return`${subTabs()}<section class="panel"><p class="lbl">Toplam Kâr/Zarar</p><p class="big ${t.pl<0?'neg':'pos'}">${fm(t.pl)}</p>
   <div class="kv" style="margin:0"><span>Yatırılan</span><b>${fm(t.cost)}</b><span>Güncel Değer</span><b>${fm(t.val)}</b></div>
   ${t.known<t.cost?'<p class="small">Fiyatı girilmemiş yatırımlar kâr/zarara dahil değil.</p>':''}
-  <p class="small">Güncel fiyatları kendin gir; altında kuyumcunun alış fiyatını kullan.</p></section>
+  ${db?'<p class="small">Güncel fiyatları kendin gir; altında kuyumcunun alış fiyatını kullan.</p>':'<p class="small">Altın, döviz ve kripto fiyatları uygulamayı açınca kendiliğinden güncellenir (altında alış fiyatı). Hisse ve fon fiyatlarını kendin gir.</p><button class="btn" data-oto="1" style="margin-top:8px">Fiyatları Şimdi Güncelle</button>'}</section>
   ${hs.length?distBlock(hs)+`<section class="panel"><h2>Toplam Değerin Gelişimi</h2><div class="lfig" id="lfig"><svg id="lsvg" role="img" aria-label="Günlük toplam yatırım değeri"></svg><div class="tip" id="ltip" hidden></div></div>
   <div class="lleg"><span><i style="border-color:var(--up)"></i>Güncel değer</span><span><i style="border-color:var(--soft);border-top-style:dashed"></i>Yatırılan</span></div>
   ${S.hist.length<2?'<p class="small">Fiyatları güncelledikçe grafiğe yeni nokta eklenir.</p>':''}</section>`:''}
@@ -380,6 +380,27 @@ function drawLine(){
   };
   lro=new ResizeObserver(draw);lro.observe(svg);draw();
 }
+
+/* otomatik fiyat */
+const OTO_LS='butcem-oto';
+function otoKey(h){const n=NK(h.name);const has=w=>n.split(/[\s\-]+/).includes(w)||n.includes(w);
+  if(h.kind==='Altın'||/altin/.test(n)){if(has('ceyrek'))return['t','CEYREKALTIN'];if(has('yarim'))return['t','YARIMALTIN'];if(has('cumhuriyet'))return['t','CUMHURIYETALTINI'];if(/(^| )ata( |$)/.test(n))return['t','ATAALTIN'];if(/(^| )tam( |$)/.test(n))return['t','TAMALTIN'];if(has('gram')||n==='altin'||n==='gr altin')return['t','GRA'];return null}
+  const fx={dolar:'USD',usd:'USD','abd dolari':'USD','amerikan dolari':'USD',euro:'EUR',eur:'EUR',avro:'EUR',sterlin:'GBP',gbp:'GBP','ingiliz sterlini':'GBP',frank:'CHF',chf:'CHF','isvicre frangi':'CHF'};if(fx[n])return['t',fx[n]];
+  const cr={bitcoin:'bitcoin',btc:'bitcoin',ethereum:'ethereum',eth:'ethereum',solana:'solana',sol:'solana',xrp:'ripple',ripple:'ripple',dogecoin:'dogecoin',doge:'dogecoin',bnb:'binancecoin',usdt:'tether',tether:'tether',avax:'avalanche-2',cardano:'cardano',ada:'cardano'};if(cr[n])return['c',cr[n]];
+  if(h.kind==='Döviz'&&/^[a-z]{3}$/.test(n))return['t',n.toUpperCase()];return null}
+async function autoPrices(force){if(db||TDATE)return;const hs=holdings(null);const need=hs.map(h=>[h,otoKey(h)]).filter(x=>x[1]);if(!need.length){if(force)toast('Otomatik fiyatı olan yatırım yok');return}
+  let last=0;try{last=+localStorage.getItem(OTO_LS)||0}catch(e){}if(!force&&Date.now()-last<3*3600e3&&need.every(([h])=>priceFor(h.name)))return;
+  const T=need.some(x=>x[1][0]==='t'),Cs=[...new Set(need.filter(x=>x[1][0]==='c').map(x=>x[1][1]))];let tj=null,cj=null;
+  const get=async u=>{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),12000);try{const r=await fetch(u,{signal:ctl.signal,cache:'no-store'});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(tm)}};
+  if(T){try{tj=await get('https://finans.truncgil.com/v4/today.json')}catch(e){}}
+  if(Cs.length){try{cj=await get('https://api.coingecko.com/api/v3/simple/price?ids='+Cs.join(',')+'&vs_currencies=try')}catch(e){}}
+  let n=0;const P={...S.prices};const d=today();
+  need.forEach(([h,[src,k]])=>{let v=null;if(src==='t'&&tj&&tj[k])v=+tj[k].Buying;if(src==='c'&&cj&&cj[k])v=+cj[k].try;if(!(v>0))return;const old=priceFor(h.name);if(old&&old.src==='el'&&old.at===d)return;
+    for(const key in P)if(NK(key)===NK(h.name)&&key!==h.name)delete P[key];P[h.name]={p:Math.round(v*100)/100,at:d,src:'oto'};n++});
+  if(n){S.prices=P;await putMeta('prices',{items:S.prices});try{localStorage.setItem(OTO_LS,String(Date.now()))}catch(e){}await snapshot();if(force)toast('Fiyatlar güncellendi')}
+  else if(force)toast('Fiyatlara şu an ulaşılamadı, internetini kontrol et');
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ready)autoPrices()});
 async function snapshot(){if(TDATE)return;
   const t=totals(holdings(null));const body={value:Math.round(t.val+(t.cost-t.known)),cost:Math.round(t.cost),pl:Math.round(t.pl),at:today()};
   if(db){try{await db.doc('hist/'+today()).set(body)}catch(e){}}else{S.hist=S.hist.filter(h=>h.id!==today()).concat([{...body,id:today()}]);saveLocal();render()}
@@ -931,6 +952,7 @@ document.addEventListener('click',async e=>{
   else if(t.dataset.add){t.dataset.add==='inv'?openInv():openTx(t.dataset.add)}
   else if(t.dataset.edit){const[c,id]=t.dataset.edit.split(':');if(c==='inv')openInv(id);else if(c==='sales')openSell(null,id);else if(c==='cards')openCard(id);else if(c==='acc')openAcc(id);else if(c==='goals')openGoal(id);else if(c==='debts')openDebt(id);else if(c==='cardpay')openPay(null,id);else if(c==='rec')openRec(id);else{const x=S.tx.find(v=>v.id===id);x&&x.saleId&&S.sales.some(v=>v.id===x.saleId)?openSell(null,x.saleId):openTx(null,id)}}
   else if(t.dataset.sell!=null)openSell(t.dataset.sell)
+  else if(t.dataset.oto){t.disabled=true;await autoPrices(true);t.disabled=false}
   else if(t.dataset.price!=null){const n=t.dataset.price;const inp=[...document.querySelectorAll('[data-pn]')].find(i=>i.dataset.pn===n);const v=parseNum(inp&&inp.value);
     if(!(v>0)){toast('Geçerli bir fiyat yaz');return}S.prices={...S.prices,[n]:{p:v,at:today(),src:'el'}};await putMeta('prices',{items:S.prices});await snapshot();toast('Fiyat güncellendi')}
   else if(t.id==='saveLim'){const l={};catsFor('gider').forEach((c,i)=>{const v=parseNum($('#lim'+i).value);if(v>0)l[c]=v});S.limits=l;await putMeta('limits',{items:l});toast('Sınırlar kaydedildi')}
@@ -979,7 +1001,7 @@ route();
   try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(x=>{DL=x}).catch(()=>{})}catch(e){}
   try{if(window.claude&&window.claude.use)window.claude.use('sample').then(x=>{SMP=x}).catch(()=>{})}catch(e){}
   let d=null;try{if(window.claude&&window.claude.use)d=await window.claude.use('db')}catch(e){}
-  if(d){db=d;recLoaded=false;subscribe()}else{loadLocal();recLoaded=true;runRecurring();ready=true;note('');render()}
+  if(d){db=d;recLoaded=false;subscribe()}else{loadLocal();recLoaded=true;runRecurring();ready=true;note('');render();autoPrices()}
 })();
 }
 </script>
