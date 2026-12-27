@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Bütçem</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -160,12 +160,29 @@ h1#ttl{flex:0 1 auto;overflow:visible;text-overflow:clip}
 .dagI .b6 i{background:var(--up);opacity:.4}.dagI .b6.cur i{opacity:1}
 input[type=date]{-webkit-appearance:none;appearance:none;box-sizing:border-box;display:block;min-width:0;max-width:100%;width:100%;text-align:left}
 input[type=date]::-webkit-date-and-time-value{text-align:left}
+html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,label,summary,select,input{touch-action:manipulation}
+input,select,textarea{font-size:16px!important}
+/* üst çubuk */
+.hd{flex-wrap:wrap;gap:8px 8px}
+.hd h1#ttl{flex:1 1 auto;font-size:24px;letter-spacing:-.01em}
+.hd .srch,.hd #more{width:40px;height:40px;border-radius:50%;background:var(--panel);border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;color:var(--ink);padding:0}
+.hd .srch svg{width:18px;height:18px}
+.hd #more svg.dots{width:20px;height:20px;fill:currentColor;stroke:none}
+.hd .mon{order:9;flex:1 0 100%;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:3px;margin-top:2px}
+.hd .mon[hidden]{display:none!important}
+.hd .mon .ib{width:40px;height:36px;border-radius:10px;color:var(--acc);font-size:24px;line-height:1}
+.hd .mon .ib:active{background:var(--accs)}
+.mcal{display:inline-flex;align-items:center;gap:8px}
+.mcal svg{width:17px;height:17px;fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round}
+.hd #mon{font-size:16px;font-weight:600;min-width:0}
+@media(max-width:380px){.hd h1#ttl{font-size:22px}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-  <div class="hd"><button class="ib" id="back" aria-label="Geri" hidden><svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;vertical-align:middle"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="ttl">Özet</h1><a class="ib srch" href="#ara" aria-label="Kayıtlarda ara"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></a><button class="ib" id="more" aria-label="Diğer: rapor, Gelecek Durumum, verileri indir" style="font-size:22px;line-height:1">⋯</button>
-    <div class="mon" id="monbox"><button class="ib" id="prev" aria-label="Önceki ay">‹</button><b id="mon"></b><button class="ib" id="next" aria-label="Sonraki ay">›</button></div></div>
+  <div class="hd"><button class="ib" id="back" aria-label="Geri" hidden><svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;vertical-align:middle"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="ttl">Özet</h1><a class="ib srch" href="#ara" aria-label="Kayıtlarda ara"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></a><button class="ib" id="more" aria-label="Diğer: rapor, Gelecek Durumum, verileri indir" ><svg viewBox="0 0 24 24" class="dots"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+    <div class="mon" id="monbox"><button class="ib" id="prev" aria-label="Önceki ay">‹</button><span class="mcal"><svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M9 3.5v4M15 3.5v4"/></svg><b id="mon"></b></span><button class="ib" id="next" aria-label="Sonraki ay">›</button></div></div>
   <p id="note"></p>
 </div></header>
 <div id="tdbar" class="wrap" hidden></div>
@@ -1157,6 +1174,11 @@ route();
   if(d){db=d;recLoaded=false;subscribe()}else{loadLocal();recLoaded=true;runRecurring();ready=true;note('');render();autoPrices()}
 })();
 }
+
+/* yakınlaştırmayı kapat */
+['gesturestart','gesturechange','gestureend'].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
+{let lt=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-lt<300&&!e.target.closest('input,select,textarea,button,a,summary,label'))e.preventDefault();lt=n},{passive:false})}
 </script>
 <script>if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});</script>
 </body>
