@@ -158,6 +158,8 @@ h1#ttl{flex:0 1 auto;overflow:visible;text-overflow:clip}
 .dagG .b6 i{background:var(--acc);opacity:.4}.dagG .b6.cur i{opacity:1}
 .dagI .c-kalan{background:var(--up)}.dagI .c-yat{background:var(--up2)}
 .dagI .b6 i{background:var(--up);opacity:.4}.dagI .b6.cur i{opacity:1}
+input[type=date]{-webkit-appearance:none;appearance:none;box-sizing:border-box;display:block;min-width:0;max-width:100%;width:100%;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
 </style>
 </head>
 <body>
@@ -732,7 +734,7 @@ function vKart(){const c=S.cards.find(v=>v.id===cardSel);if(!c)return'<a class="
   <div class="two" style="margin-top:12px"><button class="btn kh-b" data-cpay="${id}">${B?'Ekstre Geldi':'Ödeme Yaptım'}</button><button class="btn kh-g" data-edit="cards:${id}">Düzenle</button></div></section>
   <div class="seg three" role="group" style="margin:16px 0 10px">${tabs.map(x=>`<button data-kt="${x[0]}" aria-pressed="${kTab===x[0]}">${x[1]}</button>`).join('')}</div>
   <section class="panel">${body}</section>`}
-function cardBox(c){const id=esc(c.id),t=today(),B=isBasit(c);let l1,v1,l2,v2;
+function walletCard(c){const id=esc(c.id),t=today(),B=isBasit(c);let l1,v1,l2,v2;
   if(B){const dh=dihOf(c),mo=monOf(c),lp=stmtPeriods(c,1)[0],st=lp&&lp.st;l1='Dönem İçi Harcama'+(dh.est?' <small style="color:var(--soft)">(tahmini)</small>':'');v1=fm(dh.spent);l2='Son Ekstre';v2=st?fm(st.amount)+' · son ödeme '+esc(dName(st.date)):'girilmedi'}
   else{const f=cardInfo(c),dh=dihOf(c);l1='Dönem İçi Harcama'+(dh.est?' <small style="color:var(--soft)">(tahmini)</small>':'');v1=fm(dh.spent);l2='Son Ekstre';v2=fm(f.stmt)+' · son ödeme '+esc(dName(f.due))}
   return`<div class="panel hold kbox"><a class="kmain" href="#kart-${id}"><div class="top"><h3>${esc(c.name)}</h3><span class="chev" aria-hidden="true">›</span></div>
@@ -768,7 +770,7 @@ function vCuzdan(){const nw=netWorth();const a0=S.acc[0];
   <div class="seg three" role="group" style="margin:16px 0">${[['hesap','Hesap'],['borc','Borçlar'],['hedef','Hedefler']].map(t=>`<button data-ct="${t[0]}" aria-pressed="${cTab===t[0]}">${t[1]}</button>`).join('')}</div>
   ${cTab==='borc'?debtSection():cTab==='hedef'?goalSection():`  ${S.acc[0]?'':`<section class="panel"><h2>Hesabım</h2>${(()=>{const a=S.acc[0];if(!a)return'<p class="empty">Bankadaki ve cebindeki toplam paranı bir kez gir. Sonra gelirlerin eklenir, harcamaların kendiliğinden düşer.</p><button class="btn pri" data-add="acc">Bakiyemi Gir</button>';const b=accBal(a);
    return`<p class="big ${b.cur<0?'neg':''}">${fm(b.cur)}</p>${b.cur<0?`<p class="small neg"><b>Bakiyen eksiye düştü.</b> Harcamaların elindeki parayı ${fm(-b.cur)} aştı. Kayıtlarını ya da bakiyeni kontrol et.</p>`:''}<p class="small">${esc(dName(a.at))} günü ${fm(a.bal)} olarak girdin${b.d?`, o günden beri ${b.d>0?'+':'−'}${fm(Math.abs(b.d))}`:''}.</p><button class="btn" data-edit="acc:${esc(a.id)}">Bakiyeyi Düzelt</button>${(()=>{const t=today(),at=a.at||'',ts=+a.atTs||0;const ok=x=>x.date<=t&&(x.date>at||(x.date===at&&(+x.ts||0)>ts));const mv=moves(ok).filter(m=>!m.kart&&m.dest!=='diger');const dm=S.debts.flatMap(x=>(x.into&&ok(x)?[{d:x.date,ts:+x.ts||0,k:'debts:'+x.id,t:x.who+' Borcu Alındı',s:'Borç',v:dIn(x)}]:[]).concat((x.pays||[]).filter(ok).map(p=>({d:p.date,ts:+p.ts||0,k:'debts:'+x.id,t:x.who+' Borç Ödemesi',s:'Borç',v:-dPayTL(p)}))));const all=mv.concat(dm).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.ts-a.ts);return all.length?`<details><summary>Bakiyeyi Etkileyen Hareketler (${all.length})</summary>${moveList(all)}</details>`:''})()}`})()}</section>`}
-  <section><h2>Kredi Kartlarım</h2>${S.cards.length?S.cards.map(cardBox).join(''):'<p class="empty panel">Kartını ekle; gider girerken “Kredi kartı”nı seçince hangi kartla ödediğini soracağım ve borcunu, ekstreni, son ödeme gününü burada göstereceğim.</p>'}
+  <section><h2>Kredi Kartlarım</h2>${S.cards.length?S.cards.map(walletCard).join(''):'<p class="empty panel">Kartını ekle; gider girerken “Kredi kartı”nı seçince hangi kartla ödediğini soracağım ve borcunu, ekstreni, son ödeme gününü burada göstereceğim.</p>'}
   <button class="btn" data-add="card">+ Kredi Kartı Ekle</button><p class="small">Kart ödemesi ayrıca gider sayılmaz.</p></section>
 `}`}
 function goalSection(){return`<section><h2>Birikim Hedeflerim</h2>${S.goals.length?S.goals.map(goalPanel).join(''):'<p class="empty panel">Tatil, araba ya da acil durum fonu gibi bir hedef koy; ne kadar kaldığını ve ayda ne kadar biriktirmen gerektiğini göstereyim.</p>'}
